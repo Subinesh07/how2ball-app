@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' blob: https://i.ytimg.com; connect-src 'self' https://api.github.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0B1512">
+<title>How2Ball control room</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#0B1512;--card:#14211c;--line:#26372f;--ink:#F5F1E6;--dim:#a9b8b0;--gold:#FFD33D;--good:#7BE0A3;--bad:#FF8A80;--bar:#338ced}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px 6px}header img{width:44px;height:44px;border-radius:10px}h1{font-size:20px;margin:0}header small{color:var(--dim);display:block}
+header button{margin-left:auto}main{max-width:720px;margin:auto;padding:0 16px}h2{font-size:17px;margin:26px 0 10px}p{margin:6px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tiles .card{margin:0}.big{font-size:30px;font-weight:750;line-height:1.1}.dim{color:var(--dim);font-size:14px}
+button,.btn{font:inherit;font-weight:650;border:1px solid var(--line);background:#1d2f27;color:var(--ink);border-radius:11px;padding:11px 14px;min-height:44px;text-decoration:none;display:inline-block;cursor:pointer}
+button.go{background:var(--gold);color:#0B1512;border-color:var(--gold)}button:disabled{opacity:.5}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#0e1a16;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:2}
+nav button{flex:1;border:0;background:none;padding:8px 2px;font-size:14px;color:var(--dim);position:relative}nav button[aria-current=page]{color:var(--gold)}nav b{background:var(--gold);color:#0B1512;border-radius:9px;padding:0 6px;margin-left:4px;font-size:12px}
+.meter{height:8px;border-radius:4px;background:#26372f;margin:6px 0 2px;overflow:hidden}.meter i{display:block;height:100%;background:var(--gold);border-radius:4px}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:#26372f;color:var(--ink);margin-right:6px}
+svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{fill:var(--dim);font-size:22px}details summary{cursor:pointer;color:var(--gold);padding:8px 0}
+input,textarea{width:100%;font:inherit;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0e1a16;color:var(--ink);margin:6px 0}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:#0B1512;border-radius:12px;padding:12px 14px;z-index:3;max-width:688px;margin:auto}
+.warn{border-color:var(--gold)}a{color:var(--gold)}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:right;white-space:nowrap}
+.tip{min-height:20px;color:var(--ink);font-size:14px}
+</style>
+</head>
+<body>
+<header><img src="icon.png" alt=""><div><h1>How2Ball</h1><small id="when">Control room</small></div><button id="again" aria-label="Refresh">↻</button></header>
+<main id="main"></main>
+<nav id="nav" hidden></nav>
+<script>
+"use strict";
+const REPO="Subinesh07/football-newsroom",API="https://api.github.com/repos/"+REPO,$=s=>document.querySelector(s);
+let D=null,tab="home",sent=new Set();
+const key=()=>localStorage.getItem("h2b-key")||"";
+// Text always goes in as text, never as HTML, because titles and comments come from strangers.
+function el(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k==="on")e.addEventListener("click",v);else if(k==="cls")e.className=v;else if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?"":v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e}
+const link=(u,t,c="btn")=>/^https:\/\/(github\.com|studio\.youtube\.com|www\.youtube\.com|youtu\.be)\//.test(u||"")?el("a",{href:u,target:"_blank",rel:"noopener noreferrer",cls:c},t):null;
+const n=x=>Number(x||0).toLocaleString("en-IN"),day=t=>new Date(t).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());const e=el("div",{cls:"toast",role:"status"},t);document.body.append(e);setTimeout(()=>e.remove(),6000)}
+async function api(path,opt={}){const r=await fetch(API+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+key(),Accept:opt.raw?"application/vnd.github.raw+json":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}});
+ if(r.status===401)throw Error("The key is wrong or has expired. Make a new one under Settings.");if(r.status===403||r.status===404)throw Error("The key may not do this. Check its repository and permissions.");if(!r.ok)throw Error("GitHub answered "+r.status+". Try again in a minute.");return r.status===204?null:r.json()}
+async function act(btn,what,id,text=""){btn.disabled=true;try{await api("/actions/workflows/action.yml/dispatches",{method:"POST",body:JSON.stringify({ref:"main",inputs:{do:what,id,text}})});sent.add(what+id);toast("Sent. It takes about a minute, then refresh.")}catch(e){btn.disabled=false;toast(e.message)}}
+async function load(){if(!key())return setup();$("#when").textContent="Loading…";try{D=await api("/contents/status/dashboard.json",{raw:true});draw()}catch(e){$("#when").textContent="Not loaded";$("#main").replaceChildren(el("div",{cls:"card warn"},el("p",{},e.message),el("div",{cls:"row"},el("button",{on:load,cls:"go"},"Try again"),el("button",{on:setup},"Settings"))))}}
+function setup(){$("#nav").hidden=true;const i=el("input",{type:"password",placeholder:"github_pat_…",autocomplete:"off","aria-label":"GitHub key"});
+ $("#main").replaceChildren(el("h2",{},"Connect this phone"),el("div",{cls:"card"},el("p",{},"This page holds no data. It reads your private newsroom with a GitHub key that stays only on this phone."),
+ el("ol",{},el("li",{},"Open ",link("https://github.com/settings/personal-access-tokens/new","GitHub, new fine-grained token","")," as Subinesh07."),el("li",{},"Name it How2Ball phone and choose an end date."),el("li",{},"Repository access: Only select repositories, football-newsroom."),el("li",{},"Permissions: Contents, Read-only. Actions, Read and write."),el("li",{},"Generate it, copy it and paste it here.")),i,
+ el("div",{cls:"row"},el("button",{cls:"go",on:()=>{const v=i.value.trim();if(!/^github_pat_\w{20,}$/.test(v))return toast("That does not look like a fine-grained key. It starts with github_pat_.");localStorage.setItem("h2b-key",v);load()}},"Connect"),key()&&el("button",{on:()=>{localStorage.removeItem("h2b-key");D=null;setup();toast("The key is removed from this phone.")}},"Forget the key"),D&&el("button",{on:draw},"Back")),
+ el("p",{cls:"dim"},"Do not connect a phone that other people use.")))}
+function line(rows,field,label){const v=rows.map(r=>[r.date,Number(r[field]||0)]);if(v.length<2)return el("p",{cls:"dim"},"The chart starts after two days of numbers.");
+ const W=640,H=220,L=8,B=34,hi=Math.max(...v.map(x=>x[1]),1),lo=Math.min(...v.map(x=>x[1])),sp=Math.max(hi-lo,1),x=i=>L+i*(W-2*L)/(v.length-1),y=q=>16+(1-(q-lo)/sp)*(H-B-26),ns="http://www.w3.org/2000/svg",s=(t,a,c)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(c)e.textContent=c;return e};
+ const g=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`${label}: from ${n(v[0][1])} to ${n(v.at(-1)[1])}`});g.append(s("line",{x1:L,x2:W-L,y1:H-B,y2:H-B,stroke:"#26372f"}),s("polyline",{points:v.map((q,i)=>x(i)+","+y(q[1])).join(" "),fill:"none",stroke:"#338ced","stroke-width":3,"stroke-linejoin":"round"}));
+ const dot=s("circle",{r:6,fill:"#338ced",stroke:"#14211c","stroke-width":2,cx:x(v.length-1),cy:y(v.at(-1)[1])});g.append(dot,s("text",{x:L,y:H-6},v[0][0]),s("text",{x:W-L,y:H-6,"text-anchor":"end"},v.at(-1)[0]));
+ const tip=el("div",{cls:"tip","aria-live":"polite"},`${v.at(-1)[0]}: ${n(v.at(-1)[1])}`);g.addEventListener("pointermove",e=>{const b=g.getBoundingClientRect(),i=Math.max(0,Math.min(v.length-1,Math.round(((e.clientX-b.left)/b.width*W-L)/(W-2*L)*(v.length-1))));dot.setAttribute("cx",x(i));dot.setAttribute("cy",y(v[i][1]));tip.textContent=`${v[i][0]}: ${n(v[i][1])}`});return el("div",{},tip,g)}
+const meter=(name,did,goal)=>el("div",{style:"margin:12px 0"},el("div",{},`${name}: ${n(did)} of ${n(goal)}`),el("div",{cls:"meter"},(()=>{const i=el("i");i.style.width=Math.max(0,Math.min(100,did/goal*100))+"%";return i})()));
+const waiting=()=>(D.cards||[]).filter(c=>c.status==="awaiting_approval"),ideas=()=>(D.strategies||[]).filter(s=>s.status==="proposed");
+const todo=()=>waiting().length+ideas().length+(D.tasks||[]).length+(D.flags||[]).length;
+function home(){const N=D.numbers||[],now=N.at(-1)||{},g=D.goal,o=[];
+ if(!D.publishing)o.push(el("div",{cls:"card warn"},el("b",{},"Publishing is off."),el("p",{},"Videos are made but nothing goes public. To start, add the variable PUBLISHING with the value on."),el("div",{cls:"row"},link(`https://github.com/${REPO}/settings/variables/actions`,"Open the switch"))));
+ if(!D.live_check)o.push(el("div",{cls:"card warn"},"The live check has not passed yet, so nothing can be published."));
+ o.push(el("div",{cls:"tiles"},...[["Subscribers",n(now.subscribers)],["All views",n(now.views)],["Views, 28 days",n(now.views_28d)],["Watch hours, 28 days",n(now.watch_hours_28d)]].map(([a,b])=>el("div",{cls:"card"},el("div",{cls:"dim"},a),el("div",{cls:"big"},b)))));
+ o.push(el("h2",{},"What it means"),el("div",{cls:"card"},...(D.insights||[]).map(t=>el("p",{},t))));
+ if(g)o.push(el("h2",{},"Goals this month"),el("div",{cls:"card"},meter("New subscribers",Number(now.subscribers||0)-g.start_subs,g.subs),meter("Views",Number(now.views||0)-g.start_views,g.views),meter("Long videos",D.month_long,g.long),meter("Shorts",D.month_shorts,g.shorts),el("p",{cls:"dim"},g.why)));
+ o.push(el("h2",{},"Subscribers"),el("div",{cls:"card"},line(N,"subscribers","Subscribers")),el("h2",{},"Total views"),el("div",{cls:"card"},line(N,"views","Views")));
+ o.push(el("h2",{},"Make something now"),el("div",{cls:"card"},el("div",{cls:"row",style:"margin:0"},...[["news","News Short"],["quiz","Quiz Short"],["story","Story Short"]].map(([k,t])=>el("button",{on:e=>act(e.target,"make",k),disabled:sent.has("make"+k)},t)))));return o}
+function jobs(){const o=[];for(const c of waiting()){const done=["approve","reject","change","pictures"].some(k=>sent.has(k+c.id)),t=el("textarea",{rows:3,placeholder:"Why? For example: the opening is slow","aria-label":"Why you reject it"});const why=el("div",{},t,el("div",{cls:"row"},el("button",{cls:"go",disabled:done,on:e=>t.value.trim()?act(e.target,"change",c.id,t.value.trim().slice(0,500)):toast("Write the reason first.")},"Remake with my comments"),el("button",{disabled:done,on:e=>confirmTap(e.target,()=>act(e.target,"reject",c.id),"Tap again to drop it","Drop this video")},"Drop this video")));why.hidden=true;
+  o.push(el("div",{cls:"card warn"},el("span",{cls:"tag"},c.kind),el("b",{},c.title),el("p",{cls:"dim"},c.summary),thumb(c.id),el("div",{cls:"row"},link(c.file,"▶ Watch"),el("button",{cls:"go",disabled:done,on:e=>act(e.target,"approve",c.id)},"Approve"),el("button",{disabled:done,on:e=>{why.hidden=false;t.focus()}},"Reject")),why,
+  el("details",{},el("summary",{},"Read the script"),el("p",{},c.script),el("button",{disabled:done,on:e=>act(e.target,"pictures",c.id)},"Same script, new pictures"))))}
+ for(const s of ideas()){const done=sent.has("strategy-yes"+s.id)||sent.has("strategy-no"+s.id);o.push(el("div",{cls:"card warn"},el("span",{cls:"tag"},"New strategy"),el("b",{},s.title),el("p",{},s.rule),el("p",{cls:"dim"},"Why: "+s.evidence),el("p",{cls:"dim"},"Expected: "+s.expect),el("div",{cls:"row"},el("button",{cls:"go",disabled:done,on:e=>act(e.target,"strategy-yes",s.id)},"Use it"),el("button",{disabled:done,on:e=>act(e.target,"strategy-no",s.id)},"No"))))}
+ for(const t of D.tasks||[])o.push(el("div",{cls:"card"},el("span",{cls:"tag"},t.kind),el("b",{},t.title),el("p",{cls:"dim"},t.how),el("div",{cls:"row"},link(t.link,"Open"),t.copy&&el("button",{on:()=>navigator.clipboard.writeText(t.copy).then(()=>toast("Copied."),()=>toast(t.copy))},"Copy link"),el("button",{disabled:sent.has("done"+t.id),on:e=>act(e.target,"done",t.id)},"Done"))));
+ for(const f of D.flags||[])o.push(el("div",{cls:"card"},el("span",{cls:"tag"},"Comment"),el("b",{},f.who),` ${f.why}`,el("p",{},"“"+f.text+"”"),el("div",{cls:"row"},link(`https://www.youtube.com/watch?v=${f.video}&lc=${f.id}`,"Open the comment"))));
+ return[el("h2",{},"Waiting for you"),...(o.length?o:[el("div",{cls:"card"},"Nothing. The newsroom runs by itself.")])]}
+const words={awaiting_approval:"waits for you",approved:"approved",scripted:"being made",produced:"ready",scheduled:"scheduled",published:"public",held:"kept back",rejected:"rejected",failed:"failed",changes:"being changed"};
+function videos(){const R=Object.fromEntries((D.results||[]).map(r=>[r.id,r]));const o=(D.cards||[]).map(c=>{const r=R[c.video];return el("div",{cls:"card"},el("span",{cls:"tag"},c.kind),el("span",{cls:"tag"},words[c.status]||c.status),el("p",{},el("b",{},c.title)),el("p",{cls:"dim"},c.status==="scheduled"||c.status==="published"?day(c.at):"Made "+day(c.created)),
+  r&&el("p",{},`${n(r.views)} views, ${n(r.likes)} likes, ${n(r.comments)} comments`+(r.watched_percent?`, ${Math.round(r.watched_percent)}% watched`:"")+(r.subs?`, ${r.subs} new subscribers`:"")),r&&r.curve&&curve(r.curve),["held","failed"].includes(c.status)&&el("p",{cls:"dim"},c.note),
+  el("div",{cls:"row"},c.video&&link("https://youtu.be/"+c.video,"Watch"),c.video&&link(`https://studio.youtube.com/video/${c.video}/edit`,"Studio"),c.file&&link(c.file,"▶ File"),c.status==="failed"&&el("p",{cls:"dim"},c.note||""),c.status==="failed"&&el("button",{cls:"go",disabled:sent.has("retry"+c.id),on:e=>act(e.target,"retry",c.id)},"Try again"),c.status==="scheduled"&&el("button",{cls:"go",disabled:sent.has("publish-now"+c.id),on:e=>confirmTap(e.target,()=>act(e.target,"publish-now",c.id))},"Publish now")))});return[el("h2",{},"Videos, last 30 days"),...(o.length?o:[el("div",{cls:"card"},"No videos yet.")])]}
+function confirmTap(b,f,ask="Tap again to make it public",back="Publish now"){if(b.dataset.sure)return f();b.dataset.sure=1;b.textContent=ask;setTimeout(()=>{if(!b.disabled){delete b.dataset.sure;b.textContent=back}},5000)}
+const pics={};function thumb(id){const i=el("img",{alt:"Thumbnail",style:"width:100%;border-radius:8px"});i.hidden=true;(pics[id]||=fetch(API+`/contents/content/${encodeURIComponent(id)}/thumbnail.jpg`,{cache:"no-store",headers:{Authorization:"Bearer "+key(),Accept:"application/vnd.github.raw+json"}}).then(r=>r.ok?r.blob():null).then(b=>b&&URL.createObjectURL(b)).catch(()=>null)).then(u=>{if(u){i.src=u;i.hidden=false}});return i}
+function curve(c){const rows=c.map((v,i)=>({date:Math.round((i+1)/c.length*100)+"% in",v:Math.round(v*100)}));return el("details",{},el("summary",{},"Where people leave"),el("p",{cls:"dim"},"How many of 100 viewers still watch. Slide along the line."),line(rows,"v","Viewers left"))}
+function learn(){const hits=D.hits||[],t=s=>el("table",{},el("tr",{},el("th",{},"Video"),el("th",{},"× usual")),...hits.filter(h=>h.short===s).map(h=>el("tr",{},el("td",{},link("https://www.youtube.com/watch?v="+h.id,h.title,""),el("div",{cls:"dim"},`${h.channel}, ${n(h.views)} views`)),el("td",{},h.times+"×"))));
+ const used=(D.strategies||[]).filter(s=>s.status==="approved");
+ return[el("h2",{},"Fans watch this week"),el("div",{cls:"card"},(D.trend||[]).length?(D.trend).map(x=>el("span",{cls:"tag",style:"display:inline-block;margin:3px 6px 3px 0;font-size:14px"},x)):"No numbers yet."),el("h2",{},"Shorts that beat their own channel"),el("div",{cls:"card"},t(true)),el("h2",{},"Long videos that beat their own channel"),el("div",{cls:"card"},t(false)),
+ el("h2",{},"Strategies in use"),el("div",{cls:"card"},...(used.length?used.map(s=>el("p",{},el("b",{},s.title+". "),s.rule)):["None yet. New ideas come every Monday and wait for your yes."])),el("h2",{},"Shoutouts"),el("div",{cls:"card"},...((D.shouts||[]).length?D.shouts.map(s=>el("p",{},`${s.who}, ${s.why}`+(s.shown_in?" (shown)":" (in the next long video)"))):["No winners yet."])),el("div",{cls:"row"},el("button",{on:setup},"Settings"))]}
+function draw(){$("#when").textContent="Updated "+day(D.written);const T={home:["Home",home],jobs:["To do",jobs],videos:["Videos",videos],learn:["Learn",learn]};$("#nav").hidden=false;const c=todo();
+ $("#nav").replaceChildren(...Object.entries(T).map(([k,[t]])=>el("button",{"aria-current":k===tab?"page":false,on:()=>{tab=k;draw();scrollTo(0,0)}},t,k==="jobs"&&c>0&&el("b",{},c))));$("#main").replaceChildren(...T[tab][1]())}
+$("#again").addEventListener("click",load);load();
+</script>
+</body>
+</html>
