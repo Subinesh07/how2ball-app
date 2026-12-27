@@ -69,22 +69,23 @@ const isOut=c=>c.status==="published"||c.status==="scheduled"&&Date.parse(c.at)<
 function posts(){const days=[...Array(span)].map((_,i)=>india(Date.now()-(span-1-i)*864e5)),by=Object.fromEntries(days.map(d=>[d,[]])),box=el("div",{cls:"card chart"});
  for(const c of D.cards||[])if(isOut(c))by[india(c.at)]?.push(c);
  const count=(d,k)=>by[d].filter(c=>c.kind===k).length,all=days.flatMap(d=>by[d]),known=new Set(KINDS.map(k=>k[0])),kinds=all.some(c=>!known.has(c.kind))?[...KINDS,["other","Other","#a9b8b0"]]:KINDS,of=(d,k)=>k==="other"?by[d].filter(c=>!known.has(c.kind)).length:count(d,k);
- if(!days.includes(picked))picked=days.at(-1);
+ if(!days.includes(picked))picked=null;
  const ns="http://www.w3.org/2000/svg",s=(t,a,c)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(c!==undefined)e.textContent=c;return e};
  const W=340,H=210,L=22,T=20,B=34,most=Math.max(4,...days.map(d=>by[d].length)),step=Math.ceil(most/5),top=Math.ceil(most/step)*step,y=v=>H-B-v/top*(H-B-T),band=(W-L)/span,bw=Math.min(24,band*.7);
  const g=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":`Videos posted per day, last ${span} days: ${all.length}`});
  for(let v=0;v<=top;v+=step)g.append(s("line",{x1:L,x2:W,y1:y(v),y2:y(v),stroke:v?"#26372f":"#4b6157"}),s("text",{x:L-7,y:y(v)+4,"text-anchor":"end"},v));
  days.forEach((d,i)=>{const x=L+i*band,m=x+band/2,said=kinds.filter(([k])=>of(d,k)).map(([k,t])=>`${of(d,k)} ${t}`).join(", ")||"nothing posted";
-  const hit=s("rect",{class:"hit",x,y:0,width:band,height:H,rx:6,tabindex:0,role:"button","aria-pressed":d===picked,"aria-label":`${nice(d,{day:"numeric",month:"long"})}: ${said}`}),go=()=>{picked=d;box.replaceWith(posts())};
+  const hit=s("rect",{class:"hit",x,y:0,width:band,height:H,rx:6,tabindex:0,role:"button","aria-pressed":d===picked,"aria-label":`${nice(d,{day:"numeric",month:"long"})}: ${said}`}),go=()=>{picked=picked===d?null:d;box.replaceWith(posts())};
   hit.append(s("title",{},said));hit.addEventListener("click",go);hit.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});g.append(hit);
   let at=0;const here=kinds.filter(([k])=>of(d,k));here.forEach(([k,,c],j)=>{const q=of(d,k),a=y(at+q)+(j<here.length-1?2:0),b=y(at),l=m-bw/2,R=j===here.length-1?Math.min(4,bw/2):0;at+=q;
    g.append(s("path",{d:`M${l} ${b}V${a+R}Q${l} ${a} ${l+R} ${a}H${l+bw-R}Q${l+bw} ${a} ${l+bw} ${a+R}V${b}Z`,fill:c,"pointer-events":"none"}))});
   if(at&&span<30)g.append(s("text",{class:"sum",x:m,y:y(at)-6,"text-anchor":"middle","pointer-events":"none"},at));
   if(span===7||(span-1-i)%(span===14?3:7)===0){g.append(s("text",{x:Math.min(m,W-14),y:H-17,"text-anchor":"middle","pointer-events":"none"},nice(d,span===7?{weekday:"short"}:{day:"numeric"})),s("text",{x:Math.min(m,W-14),y:H-3,"text-anchor":"middle","pointer-events":"none"},nice(d,span===7?{day:"numeric"}:{month:"short"})))}});
- const sum=k=>days.reduce((n,d)=>n+of(d,k),0),name=k=>kinds.find(x=>x[0]===k)||["","Other","#a9b8b0"];
+ const shown=picked?[picked]:days,sum=k=>shown.reduce((n,d)=>n+of(d,k),0),name=k=>kinds.find(x=>x[0]===k)||["","Other","#a9b8b0"];
  box.append(el("div",{cls:"seg"},...[7,14,30].map(v=>el("button",{"aria-pressed":String(v===span),on:()=>{span=v;box.replaceWith(posts())}},v+" days"))),g,
-  el("ul",{cls:"legend","aria-label":`Totals for ${span} days`},...kinds.map(([k,t,c])=>el("li",{cls:sum(k)?"":"none"},el("span",{cls:"key",style:"background:"+c}),t,el("b",{},sum(k))))),
-  el("div",{cls:"picked","aria-live":"polite"},el("b",{},`${nice(picked,{weekday:"long",day:"numeric",month:"short"})}: ${by[picked].length} posted`),...by[picked].map(c=>el("p",{},el("span",{cls:"key",style:"background:"+name(c.kind)[2]}),el("span",{},c.title))),!by[picked].length&&el("p",{cls:"dim"},"Nothing was posted on this day.")));
+  el("div",{cls:"row",style:"align-items:center;justify-content:space-between","aria-live":"polite"},el("b",{},picked?`${nice(picked,{weekday:"short",day:"numeric",month:"short"})}: ${by[picked].length} posted`:`Last ${span} days: ${all.length} posted`),picked?el("button",{on:()=>{picked=null;box.replaceWith(posts())}},"All days"):el("span",{cls:"dim"},"Tap a bar for one day")),
+  el("ul",{cls:"legend","aria-label":picked?"Totals for "+nice(picked,{day:"numeric",month:"long"}):`Totals for ${span} days`},...kinds.map(([k,t,c])=>el("li",{cls:sum(k)?"":"none"},el("span",{cls:"key",style:"background:"+c}),t,el("b",{},sum(k))))),
+  picked?el("div",{cls:"picked"},...by[picked].map(c=>el("p",{},el("span",{cls:"key",style:"background:"+name(c.kind)[2]}),el("span",{},c.title))),!by[picked].length&&el("p",{cls:"dim"},"Nothing was posted on this day.")):"");
  return box}
 const meter=(name,did,goal)=>el("div",{style:"margin:12px 0"},el("div",{},`${name}: ${n(did)} of ${n(goal)}`),el("div",{cls:"meter"},(()=>{const i=el("i");i.style.width=Math.max(0,Math.min(100,did/goal*100))+"%";return i})()));
 const waiting=()=>(D.cards||[]).filter(c=>c.status==="awaiting_approval"),ideas=()=>(D.strategies||[]).filter(s=>s.status==="proposed");
