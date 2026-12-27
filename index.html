@@ -36,7 +36,7 @@ input,textarea{width:100%;font:inherit;padding:12px;border-radius:11px;border:1p
 <script>
 "use strict";
 const REPO="Subinesh07/football-newsroom",API="https://api.github.com/repos/"+REPO,$=s=>document.querySelector(s);
-let D=null,tab="home",sent=new Set();
+let D=null,P=null,tab="home",sent=new Set();
 const key=()=>localStorage.getItem("h2b-key")||"";
 // Text always goes in as text, never as HTML, because titles and comments come from strangers.
 function el(tag,props,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props||{})){if(k==="on")e.addEventListener("click",v);else if(k==="cls")e.className=v;else if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?"":v)}e.append(...kids.flat().filter(x=>x!==null&&x!==undefined&&x!==false).map(x=>x instanceof Node?x:String(x)));return e}
@@ -46,7 +46,7 @@ function toast(t){document.querySelectorAll(".toast").forEach(x=>x.remove());con
 async function api(path,opt={}){const r=await fetch(API+path,{...opt,cache:"no-store",headers:{Authorization:"Bearer "+key(),Accept:opt.raw?"application/vnd.github.raw+json":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"}});
  if(r.status===401)throw Error("The key is wrong or has expired. Make a new one under Settings.");if(r.status===403||r.status===404)throw Error("The key may not do this. Check its repository and permissions.");if(!r.ok)throw Error("GitHub answered "+r.status+". Try again in a minute.");return r.status===204?null:r.json()}
 async function act(btn,what,id,text=""){btn.disabled=true;try{await api("/actions/workflows/action.yml/dispatches",{method:"POST",body:JSON.stringify({ref:"main",inputs:{do:what,id,text}})});sent.add(what+id);toast("Sent. It takes about a minute, then refresh.")}catch(e){btn.disabled=false;toast(e.message)}}
-async function load(){if(!key())return setup();$("#when").textContent="Loading…";try{D=await api("/contents/status/dashboard.json",{raw:true});draw()}catch(e){$("#when").textContent="Not loaded";$("#main").replaceChildren(el("div",{cls:"card warn"},el("p",{},e.message),el("div",{cls:"row"},el("button",{on:load,cls:"go"},"Try again"),el("button",{on:setup},"Settings"))))}}
+async function load(){if(!key())return setup();$("#when").textContent="Loading…";try{D=await api("/contents/status/dashboard.json",{raw:true});draw();check()}catch(e){$("#when").textContent="Not loaded";$("#main").replaceChildren(el("div",{cls:"card warn"},el("p",{},e.message),el("div",{cls:"row"},el("button",{on:load,cls:"go"},"Try again"),el("button",{on:setup},"Settings"))))}}
 function setup(){$("#nav").hidden=true;const i=el("input",{type:"password",placeholder:"github_pat_…",autocomplete:"off","aria-label":"GitHub key"});
  $("#main").replaceChildren(el("h2",{},"Connect this phone"),el("div",{cls:"card"},el("p",{},"This page holds no data. It reads your private newsroom with a GitHub key that stays only on this phone."),
  el("ol",{},el("li",{},"Open ",link("https://github.com/settings/personal-access-tokens/new","GitHub, new fine-grained token","")," as Subinesh07."),el("li",{},"Name it How2Ball phone and choose an end date."),el("li",{},"Repository access: Only select repositories, football-newsroom."),el("li",{},"Permissions: Contents, Read-only. Actions, Read and write."),el("li",{},"Generate it, copy it and paste it here.")),i,
@@ -90,8 +90,34 @@ function learn(){const hits=D.hits||[],t=s=>el("table",{},el("tr",{},el("th",{},
  const used=(D.strategies||[]).filter(s=>s.status==="approved");
  return[...newIdeas(),times(),el("h2",{},"Fans watch this week"),el("div",{cls:"card"},(D.trend||[]).length?(D.trend).map(x=>el("span",{cls:"tag",style:"display:inline-block;margin:3px 6px 3px 0;font-size:14px"},x)):"No numbers yet."),el("h2",{},"Shorts that beat their own channel"),el("div",{cls:"card"},t(true)),el("h2",{},"Long videos that beat their own channel"),el("div",{cls:"card"},t(false)),
  el("h2",{},"Strategies in use"),el("div",{cls:"card"},...(used.length?used.map(s=>el("p",{},el("b",{},s.title+". "),s.rule)):["None yet. New ideas come every Monday and wait for your yes."])),el("h2",{},"Shoutouts"),el("div",{cls:"card"},...((D.shouts||[]).length?D.shouts.map(s=>el("p",{},`${s.who}, ${s.why}`+(s.shown_in?" (shown)":" (in the next long video)"))):["No winners yet."])),el("div",{cls:"row"},el("button",{on:setup},"Settings"))]}
-function draw(){$("#when").textContent="Updated "+day(D.written);const T={home:["Home",home],videos:["Videos",videos],learn:["Learn",learn]};$("#nav").hidden=false;
- $("#nav").replaceChildren(...Object.entries(T).map(([k,[t]])=>el("button",{"aria-current":k===tab?"page":false,on:()=>{tab=k;draw();scrollTo(0,0)}},t,({home:waiting().length,learn:ideas().length}[k]||0)>0&&el("b",{},({home:waiting().length,learn:ideas().length})[k]))));$("#main").replaceChildren(...T[tab][1]())}
+// What went wrong, in plain words: why it happened and what the owner does about it. The first match wins.
+const CAUSES=[
+ [/quota|RESOURCE_EXHAUSTED|429|rate.?limit/i,"A free daily limit was used up.","Nothing. It tries again by itself. Gemini's limit resets at 1:30 PM India time.",true],
+ [/invalid_grant|refresh token|401|unauthorized_client/i,"YouTube no longer accepts the sign-in.","Make a new YouTube refresh token in the OAuth Playground as your How2Ball Google account, then replace the YT_REFRESH_TOKEN secret on GitHub.",false],
+ [/API key|API_KEY_INVALID|FOOTBALL_GEMINI_KEY|PERMISSION_DENIED/i,"Gemini refused the key.","Make a new key in Google AI Studio and replace the FOOTBALL_GEMINI_KEY secret on GitHub.",false],
+ [/thumbnail/i,"YouTube refused the thumbnail.","Verify your phone at youtube.com/verify with your How2Ball account.",false],
+ [/deadline|timeout|timed out|connection|EOF|no such host|50[023]|busy|overloaded/i,"A website it needs was slow or down.","Tap Run again. If it fails again, wait an hour.",true],
+ [/captions cannot be matched|out of step/i,"The captions or pictures did not match the voice, so the video was blocked.","Tap Run again. It makes the video once more.",true],
+ [/install|Set up|cache|checkout|Word timing/i,"GitHub could not set up its computer, usually a download that failed.","Tap Run again.",true]];
+const cause=text=>CAUSES.find(c=>c[0].test(text))||[null,"Something this list does not know yet.","Tap Run again. If it fails twice, send Claude a screenshot of this card.",true];
+async function problems(){const[runs,notes]=await Promise.all([api("/actions/runs?per_page=60"),api("/contents/status/problems.json",{raw:true}).catch(()=>[])]);
+ const newest={},since=Date.now()-3*864e5,out=[];
+ for(const r of runs.workflow_runs){if(r.status!=="completed"||r.conclusion==="cancelled"||r.conclusion==="skipped")continue;const k=r.name;
+  if(!(k in newest)){newest[k]=r.conclusion;if(r.conclusion!=="success"&&Date.parse(r.created_at)>since)out.push(r)}}
+ return Promise.all(out.slice(0,6).map(async r=>{const note=[...notes].reverse().find(x=>x.run===r.id);let step="",started=true;
+  try{const jobs=(await api(`/actions/runs/${r.id}/jobs`)).jobs,bad=jobs.find(j=>j.conclusion!=="success"&&j.conclusion!=="skipped");started=!!bad?.steps?.length;step=bad?.steps?.find(x=>x.conclusion==="failure")?.name||""}catch(e){}
+  return{id:r.id,name:r.name,at:r.created_at,url:r.html_url,step,message:note?.message||"",started}}))}
+async function check(){try{P=await problems()}catch(e){P=null}draw()}
+async function again(btn,id){btn.disabled=true;try{await api(`/actions/runs/${id}/rerun-failed-jobs`,{method:"POST"});sent.add("run"+id);toast("Running again. Refresh in a few minutes.")}catch(e){btn.disabled=false;toast(e.message)}}
+function trouble(){if(!P)return[el("h2",{},"Problems"),el("div",{cls:"card"},"GitHub's runs could not be read just now. Tap refresh.")];
+ const cards=P.map(p=>{const c=!p.started?[null,"GitHub did not start the job at all. The free minutes for this month may be used up.","Open GitHub, Settings, Billing and look at Actions minutes. They reset on the 1st.",true]:cause(p.message||p.step);
+  return el("div",{cls:"card warn"},el("span",{cls:"tag"},p.name),el("span",{cls:"tag"},day(p.at)),el("p",{},el("b",{},"Why: "),c[1]),el("p",{},el("b",{},"What you do: "),c[2]),
+  (p.step||p.message)&&el("details",{},el("summary",{},"Details"),p.step&&el("p",{cls:"dim"},"Stopped at: "+p.step),p.message&&el("p",{cls:"dim"},p.message)),
+  el("div",{cls:"row"},c[3]&&el("button",{cls:"go",disabled:sent.has("run"+p.id),on:e=>again(e.target,p.id)},"Run again"),link(p.url,"Open the run")))});
+ const videos=(D.cards||[]).filter(c=>["failed","held"].includes(c.status)).map(c=>el("div",{cls:"card"},el("span",{cls:"tag"},words[c.status]),el("b",{},c.title),el("p",{cls:"dim"},c.note||"No reason was noted."),c.status==="failed"&&el("div",{cls:"row"},el("button",{cls:"go",disabled:sent.has("retry"+c.id),on:e=>act(e.target,"retry",c.id)},"Try again"))));
+ return[el("h2",{},"Runs that failed"),...(cards.length?cards:[el("div",{cls:"card"},"Nothing is broken. Every job's last run worked.")]),videos.length?el("h2",{},"Videos kept back"):null,...videos].filter(Boolean)}
+function draw(){$("#when").textContent="Updated "+day(D.written);const T={home:["Home",home],videos:["Videos",videos],learn:["Learn",learn],problems:["Problems",trouble]};$("#nav").hidden=false;
+ $("#nav").replaceChildren(...Object.entries(T).map(([k,[t]])=>el("button",{"aria-current":k===tab?"page":false,on:()=>{tab=k;draw();scrollTo(0,0)}},t,({home:waiting().length,learn:ideas().length,problems:P?.length}[k]||0)>0&&el("b",{},({home:waiting().length,learn:ideas().length,problems:P?.length})[k]))));$("#main").replaceChildren(...T[tab][1]())}
 $("#again").addEventListener("click",load);load();
 </script>
 </body>
