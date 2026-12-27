@@ -26,6 +26,9 @@ svg{display:block;width:100%;height:auto;touch-action:pan-y}svg text{fill:var(--
 input,textarea{width:100%;font:inherit;padding:12px;border-radius:11px;border:1px solid var(--line);background:#0e1a16;color:var(--ink);margin:6px 0}
 .toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:#0B1512;border-radius:12px;padding:12px 14px;z-index:3;max-width:688px;margin:auto}
 .warn{border-color:var(--gold)}a{color:var(--gold)}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:6px 4px;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:right;white-space:nowrap}
+.chart svg text{font-size:12px}.chart .hit{fill:transparent;cursor:pointer}.chart .hit[aria-pressed=true]{fill:#ffffff12}.chart .hit:hover{fill:#ffffff0c}.chart .hit:focus-visible{outline:2px solid var(--gold)}.chart svg .sum{fill:var(--ink);font-weight:700}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:12px 0 4px;padding:0;list-style:none;font-size:14px}.legend li{display:flex;align-items:center;gap:7px}.legend b{margin-left:auto}.legend .none{color:var(--dim)}.key{flex:none;width:12px;height:12px;border-radius:3px}
+.seg{display:flex;gap:6px;margin:0 0 12px}.seg button{flex:1;padding:8px}.seg button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}.picked{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.picked p{display:flex;gap:8px;align-items:baseline;font-size:14px}
 .tip{min-height:20px;color:var(--ink);font-size:14px}
 </style>
 </head>
@@ -57,12 +60,39 @@ function line(rows,field,label){const v=rows.map(r=>[r.date,Number(r[field]||0)]
  const g=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`${label}: from ${n(v[0][1])} to ${n(v.at(-1)[1])}`});g.append(s("line",{x1:L,x2:W-L,y1:H-B,y2:H-B,stroke:"#26372f"}),s("polyline",{points:v.map((q,i)=>x(i)+","+y(q[1])).join(" "),fill:"none",stroke:"#338ced","stroke-width":3,"stroke-linejoin":"round"}));
  const dot=s("circle",{r:6,fill:"#338ced",stroke:"#14211c","stroke-width":2,cx:x(v.length-1),cy:y(v.at(-1)[1])});g.append(dot,s("text",{x:L,y:H-6},v[0][0]),s("text",{x:W-L,y:H-6,"text-anchor":"end"},v.at(-1)[0]));
  const tip=el("div",{cls:"tip","aria-live":"polite"},`${v.at(-1)[0]}: ${n(v.at(-1)[1])}`);g.addEventListener("pointermove",e=>{const b=g.getBoundingClientRect(),i=Math.max(0,Math.min(v.length-1,Math.round(((e.clientX-b.left)/b.width*W-L)/(W-2*L)*(v.length-1))));dot.setAttribute("cx",x(i));dot.setAttribute("cy",y(v[i][1]));tip.textContent=`${v[i][0]}: ${n(v[i][1])}`});return el("div",{},tip,g)}
+// Posts per day. Each kind keeps its colour for good, and the order is the one checked for colour blindness.
+const KINDS=[["news video","News long video","#338ced"],["news Short","News Short","#e76624"],["story video","Story long video","#00a888"],["match video","Big match summary","#d28e05"],["match Short","Big match Short","#e24d8b"],["quiz Short","Quiz Short","#0aac23"],["story Short","Story Short","#9887ef"],["cartoon Short","Cartoon Short","#eb6263"]];
+let span=7,picked=null;
+const india=t=>new Date(t).toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"}),nice=(d,o)=>new Date(d+"T12:00:00Z").toLocaleDateString("en-IN",{timeZone:"UTC",...o});
+// A scheduled video counts from its time on, because YouTube makes it public by itself.
+const isOut=c=>c.status==="published"||c.status==="scheduled"&&Date.parse(c.at)<=Date.now();
+function posts(){const days=[...Array(span)].map((_,i)=>india(Date.now()-(span-1-i)*864e5)),by=Object.fromEntries(days.map(d=>[d,[]])),box=el("div",{cls:"card chart"});
+ for(const c of D.cards||[])if(isOut(c))by[india(c.at)]?.push(c);
+ const count=(d,k)=>by[d].filter(c=>c.kind===k).length,all=days.flatMap(d=>by[d]),known=new Set(KINDS.map(k=>k[0])),kinds=all.some(c=>!known.has(c.kind))?[...KINDS,["other","Other","#a9b8b0"]]:KINDS,of=(d,k)=>k==="other"?by[d].filter(c=>!known.has(c.kind)).length:count(d,k);
+ if(!days.includes(picked))picked=days.at(-1);
+ const ns="http://www.w3.org/2000/svg",s=(t,a,c)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(c!==undefined)e.textContent=c;return e};
+ const W=340,H=210,L=22,T=20,B=34,most=Math.max(4,...days.map(d=>by[d].length)),step=Math.ceil(most/5),top=Math.ceil(most/step)*step,y=v=>H-B-v/top*(H-B-T),band=(W-L)/span,bw=Math.min(24,band*.7);
+ const g=s("svg",{viewBox:`0 0 ${W} ${H}`,role:"group","aria-label":`Videos posted per day, last ${span} days: ${all.length}`});
+ for(let v=0;v<=top;v+=step)g.append(s("line",{x1:L,x2:W,y1:y(v),y2:y(v),stroke:v?"#26372f":"#4b6157"}),s("text",{x:L-7,y:y(v)+4,"text-anchor":"end"},v));
+ days.forEach((d,i)=>{const x=L+i*band,m=x+band/2,said=kinds.filter(([k])=>of(d,k)).map(([k,t])=>`${of(d,k)} ${t}`).join(", ")||"nothing posted";
+  const hit=s("rect",{class:"hit",x,y:0,width:band,height:H,rx:6,tabindex:0,role:"button","aria-pressed":d===picked,"aria-label":`${nice(d,{day:"numeric",month:"long"})}: ${said}`}),go=()=>{picked=d;box.replaceWith(posts())};
+  hit.append(s("title",{},said));hit.addEventListener("click",go);hit.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}});g.append(hit);
+  let at=0;const here=kinds.filter(([k])=>of(d,k));here.forEach(([k,,c],j)=>{const q=of(d,k),a=y(at+q)+(j<here.length-1?2:0),b=y(at),l=m-bw/2,R=j===here.length-1?Math.min(4,bw/2):0;at+=q;
+   g.append(s("path",{d:`M${l} ${b}V${a+R}Q${l} ${a} ${l+R} ${a}H${l+bw-R}Q${l+bw} ${a} ${l+bw} ${a+R}V${b}Z`,fill:c,"pointer-events":"none"}))});
+  if(at&&span<30)g.append(s("text",{class:"sum",x:m,y:y(at)-6,"text-anchor":"middle","pointer-events":"none"},at));
+  if(span===7||(span-1-i)%(span===14?3:7)===0){g.append(s("text",{x:Math.min(m,W-14),y:H-17,"text-anchor":"middle","pointer-events":"none"},nice(d,span===7?{weekday:"short"}:{day:"numeric"})),s("text",{x:Math.min(m,W-14),y:H-3,"text-anchor":"middle","pointer-events":"none"},nice(d,span===7?{day:"numeric"}:{month:"short"})))}});
+ const sum=k=>days.reduce((n,d)=>n+of(d,k),0),name=k=>kinds.find(x=>x[0]===k)||["","Other","#a9b8b0"];
+ box.append(el("div",{cls:"seg"},...[7,14,30].map(v=>el("button",{"aria-pressed":String(v===span),on:()=>{span=v;box.replaceWith(posts())}},v+" days"))),g,
+  el("ul",{cls:"legend","aria-label":`Totals for ${span} days`},...kinds.map(([k,t,c])=>el("li",{cls:sum(k)?"":"none"},el("span",{cls:"key",style:"background:"+c}),t,el("b",{},sum(k))))),
+  el("div",{cls:"picked","aria-live":"polite"},el("b",{},`${nice(picked,{weekday:"long",day:"numeric",month:"short"})}: ${by[picked].length} posted`),...by[picked].map(c=>el("p",{},el("span",{cls:"key",style:"background:"+name(c.kind)[2]}),el("span",{},c.title))),!by[picked].length&&el("p",{cls:"dim"},"Nothing was posted on this day.")));
+ return box}
 const meter=(name,did,goal)=>el("div",{style:"margin:12px 0"},el("div",{},`${name}: ${n(did)} of ${n(goal)}`),el("div",{cls:"meter"},(()=>{const i=el("i");i.style.width=Math.max(0,Math.min(100,did/goal*100))+"%";return i})()));
 const waiting=()=>(D.cards||[]).filter(c=>c.status==="awaiting_approval"),ideas=()=>(D.strategies||[]).filter(s=>s.status==="proposed");
 function home(){const N=D.numbers||[],now=N.at(-1)||{},g=D.goal,o=[];
  const on=!!D.auto;o.push(...waits());o.push(el("div",{cls:"card"},el("b",{},"Auto approve: "+(on?"ON":"OFF")),el("p",{cls:"dim"},on?"Every video goes to YouTube as soon as it is made.":"Story videos wait for your Approve."),el("div",{cls:"row"},el("button",{cls:on?"":"go",disabled:sent.has("auto"+(on?"off":"on")),on:e=>on?act(e.target,"auto","off"):confirmTap(e.target,()=>act(e.target,"auto","on"),"Tap again to turn on","Turn on auto approve")},on?"Turn off":"Turn on auto approve"))));
  if(!D.live_check)o.push(el("div",{cls:"card warn"},"The live check has not passed yet, so nothing can be uploaded."));
  o.push(el("div",{cls:"tiles"},...[["Subscribers",n(now.subscribers)],["All views",n(now.views)],["Views, 28 days",n(now.views_28d)],["Watch hours, 28 days",n(now.watch_hours_28d)]].map(([a,b])=>el("div",{cls:"card"},el("div",{cls:"dim"},a),el("div",{cls:"big"},b)))));
+ o.push(el("h2",{},"Posted per day"),posts());
  o.push(el("h2",{},"What it means"),el("div",{cls:"card"},...(D.insights||[]).map(t=>el("p",{},t))));
  if(g)o.push(el("h2",{},"Goals this month"),el("div",{cls:"card"},meter("New subscribers",Number(now.subscribers||0)-g.start_subs,g.subs),meter("Views",Number(now.views||0)-g.start_views,g.views),meter("Long videos",D.month_long,g.long),meter("Shorts",D.month_shorts,g.shorts),el("p",{cls:"dim"},g.why)));
  o.push(el("h2",{},"Subscribers"),el("div",{cls:"card"},line(N,"subscribers","Subscribers")),el("h2",{},"Total views"),el("div",{cls:"card"},line(N,"views","Views")));
