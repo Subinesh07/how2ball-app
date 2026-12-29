@@ -135,7 +135,7 @@ function review(v){if(!v)return null;const S=v.scores||[],ok=v.decision!=="rejec
   bullets("Wrong or unsupported",v.errors),bullets("Copyright doubts",v.copyright),bullets("Fans would say",v.flags),bullets("Only one source",v.unsure),
   v.sources&&v.sources.length?el("div",{},el("p",{},el("b",{},"Sources checked")),el("ul",{},...v.sources.slice(0,12).map(x=>el("li",{},/^https:\/\//.test(x.url)?el("a",{href:x.url,target:"_blank",rel:"noopener"},x.name):x.name,x.role==="second source"?" (second source)":"")))):null,
   v.history&&v.history.length?el("div",{},el("p",{},el("b",{},"What happened")),el("ol",{},...v.history.map(h=>el("li",{},`${day(h.at)}, ${h.stage}: ${h.decision}${h.total?`, ${h.total}/100`:""}`,(h.problems||[]).length?el("p",{cls:"dim"},h.problems.join(" ")):null)))):null,
-  el("p",{cls:"dim"},`Needs ${D.pass_mark||85}. Written by ${(v.written_by||[]).join(", ")||"the program"}, judged by ${(v.checked_by||[]).join(", ")||"the program"}.`))}
+  el("p",{cls:"dim"},`Needs ${D.pass_mark||70}. Written by ${(v.written_by||[]).join(", ")||"the program"}, judged by ${(v.checked_by||[]).join(", ")||"the program"}.`))}
 function grade(v,c={}){if(!v)return el("div",{cls:"grade"},el("b",{},"No score"),el("span",{},c.status==="scripted"?"Waits for its quality check":"Made before quality checks started"));
  const bad=v.decision==="rejected",half=v.decision==="script approved";
  return el("div",{cls:"grade "+(bad?"bad":half?"":"good")},el("b",{},v.total?`${v.total}/100`:"No score"),el("span",{},bad?(v.id.startsWith("again-")&&c.id?"Would not pass today":"Stopped by quality control"):half?(v.id.startsWith("again-")?"Would pass today, script only":"Script passed, video still to be checked"):"Passed quality control"))}
